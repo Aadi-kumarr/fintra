@@ -1,5 +1,6 @@
 import { ApiError, route } from "@/lib/api";
 import { toDateKey } from "@/lib/format";
+import { requireUser } from "@/lib/auth";
 import { getTransactions } from "@/lib/mongo";
 import { isSpending, sumAmounts } from "@/lib/transactions";
 
@@ -51,10 +52,11 @@ function compareMonth(docs, month, currentMonth) {
 }
 
 export const GET = route(async (request) => {
+  const user = requireUser(request);
   const month = new URL(request.url).searchParams.get("month");
   if (!month || !MONTH.test(month)) throw new ApiError("month must be in YYYY-MM format");
 
-  const transactions = await getTransactions();
+  const transactions = await getTransactions(user);
   const docs = await transactions.find({ type: "expense" }, { projection: { _id: 0 } }).toArray();
 
   return Response.json(

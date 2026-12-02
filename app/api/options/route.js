@@ -5,6 +5,7 @@ import {
   INCOME_SOURCES,
   PAYMENT_METHODS,
 } from "@/lib/constants";
+import { requireUser } from "@/lib/auth";
 import { getTransactions } from "@/lib/mongo";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +13,8 @@ export const dynamic = "force-dynamic";
 // Defaults first, then any custom values already saved.
 const merge = (defaults, saved) => [...new Set([...defaults, ...saved.filter(Boolean).sort()])];
 
-export const GET = route(async () => {
-  const transactions = await getTransactions();
+export const GET = route(async (request) => {
+  const transactions = await getTransactions(requireUser(request));
   const [expense, income, paymentMethods, sources] = await Promise.all([
     transactions.distinct("category", { type: "expense" }),
     transactions.distinct("category", { type: "income" }),

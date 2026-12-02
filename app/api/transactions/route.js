@@ -1,4 +1,5 @@
 import { ApiError, readJson, route } from "@/lib/api";
+import { requireUser } from "@/lib/auth";
 import { getTransactions } from "@/lib/mongo";
 import { parseDateRange, parseTransactionInput } from "@/lib/transactions";
 
@@ -24,7 +25,7 @@ export const GET = route(async (request) => {
     filter.$or = [{ description: match }, { category: match }, { source: match }];
   }
 
-  const transactions = await getTransactions();
+  const transactions = await getTransactions(requireUser(request));
   const docs = await transactions
     .find(filter, { projection: { _id: 0 } })
     .sort({ date: -1, createdAt: -1 })
@@ -39,7 +40,7 @@ export const POST = route(async (request) => {
   const now = new Date().toISOString();
   const doc = { id: crypto.randomUUID(), ...value, createdAt: now, updatedAt: now };
 
-  const transactions = await getTransactions();
+  const transactions = await getTransactions(requireUser(request));
   await transactions.insertOne({ ...doc });
   return Response.json(doc, { status: 201 });
 });

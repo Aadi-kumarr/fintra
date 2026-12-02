@@ -1,4 +1,5 @@
 import { ApiError, route } from "@/lib/api";
+import { requireUser } from "@/lib/auth";
 import { getTransactions } from "@/lib/mongo";
 import { isInvestment, isSpending, parseDateRange, sumAmounts } from "@/lib/transactions";
 
@@ -53,11 +54,12 @@ function dailySpending(spendingDocs, range) {
 }
 
 export const GET = route(async (request) => {
+  const user = requireUser(request);
   const { searchParams } = new URL(request.url);
   const { error, range, dateFilter } = parseDateRange(searchParams);
   if (error) throw new ApiError(error);
 
-  const transactions = await getTransactions();
+  const transactions = await getTransactions(user);
   const docs = await transactions
     .find(Object.keys(dateFilter).length ? { date: dateFilter } : {}, { projection: { _id: 0 } })
     .toArray();

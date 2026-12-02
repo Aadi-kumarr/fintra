@@ -1,14 +1,16 @@
 import { ApiError, readJson, route } from "@/lib/api";
+import { requireUser } from "@/lib/auth";
 import { getTransactions } from "@/lib/mongo";
 import { parseTransactionInput } from "@/lib/transactions";
 
 export const dynamic = "force-dynamic";
 
 export const PUT = route(async (request, { params }) => {
+  const user = requireUser(request);
   const { id } = await params;
   const changes = await readJson(request);
 
-  const transactions = await getTransactions();
+  const transactions = await getTransactions(user);
   const existing = await transactions.findOne({ id }, { projection: { _id: 0 } });
   if (!existing) throw new ApiError("Transaction not found", 404);
 
@@ -23,10 +25,11 @@ export const PUT = route(async (request, { params }) => {
   return Response.json(updated);
 });
 
-export const DELETE = route(async (_request, { params }) => {
+export const DELETE = route(async (request, { params }) => {
+  const user = requireUser(request);
   const { id } = await params;
 
-  const transactions = await getTransactions();
+  const transactions = await getTransactions(user);
   const { deletedCount } = await transactions.deleteOne({ id });
   if (!deletedCount) throw new ApiError("Transaction not found", 404);
 

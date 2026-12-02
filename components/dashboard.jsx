@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DatabaseBackup,
@@ -15,11 +16,8 @@ import {
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 
-import { Charts } from "@/components/charts";
 import { DatePicker } from "@/components/date-picker";
-import { MonthComparison } from "@/components/month-comparison";
 import { SummaryCards } from "@/components/summary-cards";
-import { TransactionDialog } from "@/components/transaction-dialog";
 import { TransactionsTable } from "@/components/transactions-table";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +28,21 @@ import {
 } from "@/lib/constants";
 import { fetchJson, sendJson } from "@/lib/fetch-json";
 import { formatDateTime, fromDateKey, getPeriodRange, PERIODS } from "@/lib/format";
+
+// Loaded after the first paint, in their own files: the chart library is the heaviest
+// part of the page, and the dialog is only needed once someone opens it.
+const Skeleton = ({ className }) => <div className={`animate-pulse rounded-xl bg-muted/60 ${className}`} />;
+const Charts = dynamic(() => import("@/components/charts").then((m) => m.Charts), {
+  ssr: false,
+  loading: () => <Skeleton className="h-80" />,
+});
+const MonthComparison = dynamic(() => import("@/components/month-comparison").then((m) => m.MonthComparison), {
+  ssr: false,
+  loading: () => <Skeleton className="h-48" />,
+});
+const TransactionDialog = dynamic(() => import("@/components/transaction-dialog").then((m) => m.TransactionDialog), {
+  ssr: false,
+});
 
 const DEFAULT_OPTIONS = {
   expenseCategories: EXPENSE_CATEGORIES,
@@ -62,6 +75,9 @@ export function Dashboard() {
   const [loadError, setLoadError] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [dialog, setDialog] = useState({ open: false, transaction: null });
+  // The dialog code is fetched the first time it opens, then stays mounted for its close animation.
+  const [dialogMounted, setDialogMounted] = useState(false);
+  if (dialog.open && !dialogMounted) setDialogMounted(true);
   const [importing, setImporting] = useState(false);
   const [backup, setBackup] = useState({ lastBackup: null, error: null });
   const [backingUp, setBackingUp] = useState(false);
@@ -258,13 +274,15 @@ export function Dashboard() {
         onChanged={refresh}
       />
 
-      <TransactionDialog
-        open={dialog.open}
-        transaction={dialog.transaction}
-        options={options}
-        onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
-        onSaved={refresh}
-      />
+      {dialogMounted && (
+        <TransactionDialog
+          open={dialog.open}
+          transaction={dialog.transaction}
+          options={options}
+          onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
+          onSaved={refresh}
+        />
+      )}
     </div>
   );
 }
