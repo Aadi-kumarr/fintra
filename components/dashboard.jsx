@@ -119,6 +119,14 @@ export function Dashboard() {
       .catch((err) => setBackup((current) => ({ ...current, error: err.message })));
   }, []);
 
+  // Saves text as a file through the browser, for hosted exports.
+  function download(name, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: name });
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleBackup() {
     setBackingUp(true);
     try {
@@ -137,8 +145,13 @@ export function Dashboard() {
   async function handleExport() {
     setExporting(true);
     try {
-      const { file, folder } = await sendJson("/api/export", "POST", {});
-      toast.success("Export saved", { description: `${folder}/${file}` });
+      const { file, folder, data } = await sendJson("/api/export", "POST", {});
+      if (data) {
+        download(file, JSON.stringify(data, null, 2));
+        toast.success("Backup downloaded", { description: file });
+      } else {
+        toast.success("Export saved", { description: `${folder}/${file}` });
+      }
     } catch (err) {
       toast.error("Export failed", { description: err.message });
     } finally {
@@ -177,15 +190,21 @@ export function Dashboard() {
           <h1 className="text-xl font-semibold tracking-tight">Fintra</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">
-            {backup.lastBackup
-              ? `Last backup: ${formatDateTime(backup.lastBackup.at)}`
-              : "Last backup: none yet"}
-          </span>
-          <Button variant="outline" disabled={backingUp} onClick={handleBackup}>
-            {backingUp ? <Loader2 className="animate-spin" /> : <DatabaseBackup />}
-            Backup now
-          </Button>
+          {backup.disabled ? (
+            <span className="text-xs text-muted-foreground">Use Export Backup to keep a copy</span>
+          ) : (
+            <>
+              <span className="text-xs text-muted-foreground">
+                {backup.lastBackup
+                  ? `Last backup: ${formatDateTime(backup.lastBackup.at)}`
+                  : "Last backup: none yet"}
+              </span>
+              <Button variant="outline" disabled={backingUp} onClick={handleBackup}>
+                {backingUp ? <Loader2 className="animate-spin" /> : <DatabaseBackup />}
+                Backup now
+              </Button>
+            </>
+          )}
           <Button onClick={() => setDialog({ open: true, transaction: null })}>
             <Plus />
             Add Transaction
